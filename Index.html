@@ -1,0 +1,117 @@
+<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:Georgia,serif;color:#fff}
+#intro{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:5;background:#000}
+#intro input{background:none;border:0;border-bottom:1px solid #ff6b9d;color:#fff;font-size:28px;text-align:center;outline:none;width:70%}
+#intro button{background:#ff6b9d;border:0;color:#fff;padding:10px 26px;border-radius:20px;font-size:18px}
+#msg{position:fixed;bottom:8%;width:100%;text-align:center;font-size:22px;opacity:.85;pointer-events:none;z-index:3}
+</style></head><body>
+<div id="intro"><div>Type your name</div><input id="nm" maxlength="14" autofocus><button id="go">Enter</button></div>
+<div id="msg"></div>
+<script src="https://unpkg.com/three@0.128.0/build/three.min.js"></script>
+<script>
+const SENDER="Sanju";
+const N=9000;
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,1000);cam.position.z=60;
+const ren=new THREE.WebGLRenderer({antialias:true});ren.setSize(innerWidth,innerHeight);document.body.appendChild(ren.domElement);
+const pos=new Float32Array(N*3),col=new Float32Array(N*3),vel=new Float32Array(N*3);
+for(let i=0;i<N*3;i++){pos[i]=(Math.random()-.5)*160;}
+const geo=new THREE.BufferGeometry();
+geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+geo.setAttribute('color',new THREE.BufferAttribute(col,3));
+const pts=new THREE.Points(geo,new THREE.PointsMaterial({size:.7,vertexColors:true,transparent:true,opacity:.9,depthWrite:false,blending:THREE.AdditiveBlending}));
+scene.add(pts);
+function heart(){const a=[];for(let i=0;i<N;i++){const t=Math.random()*6.283,r=Math.pow(Math.random(),.3);
+ a.push([16*Math.pow(Math.sin(t),3)*r*1.4,(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))*r*1.4,(Math.random()-.5)*8*r,1,.2,.4]);}return a;}
+function galaxy(){const a=[];for(let i=0;i<N;i++){const arm=i%3,r=Math.pow(Math.random(),.6)*45,ang=r*.18+arm*2.094+(Math.random()-.5)*.5;
+ a.push([Math.cos(ang)*r,(Math.random()-.5)*3*(1-r/50),Math.sin(ang)*r,.5+r/90,.5,1-r/70]);}return a;}
+function rose(){const a=[];for(let i=0;i<N;i++){const u=Math.random()*6.283,v=Math.random();
+ if(i<N*.72){const k=5,r=(1+.25*Math.cos(k*u))*v*22,h=(1-v)*16+Math.sin(v*9+u)*1.5;
+  a.push([Math.cos(u+v*5)*r*.8,h-4,Math.sin(u+v*5)*r*.8,1,.1+.2*v,.25]);}
+ else{const y=-Math.random()*38-4;a.push([Math.sin(y*.1)*2,y,0,.2,.9,.3]);}}return a;}
+function text(s,c){const cv=document.createElement('canvas');cv.width=600;cv.height=200;const x=cv.getContext('2d');
+ x.fillStyle='#fff';x.font='bold 110px Georgia';x.textAlign='center';x.textBaseline='middle';x.fillText(s,300,100);
+ const d=x.getImageData(0,0,600,200).data,p=[];for(let i=0;i<d.length;i+=4)if(d[i]>128)p.push([((i/4)%600-300)/6,-(Math.floor(i/4/600)-100)/6]);
+ const a=[];for(let i=0;i<N;i++){const q=p[Math.floor(Math.random()*p.length)]||[0,0];a.push([q[0],q[1],(Math.random()-.5)*2,c[0],c[1],c[2]]);}return a;}
+let shapes=[],cur=0,target=null,scatter=0;
+function setShape(i){cur=i;target=shapes[i%shapes.length];
+ const m=["","everything in the universe...","...is made of stars","and a rose, just for you","","","I love you"];document.getElementById('msg').textContent=m[i]||"";}
+// heartbeat
+let ac;function beat(){if(!ac)return;const t=ac.currentTime;[0,.25].forEach(o=>{const os=ac.createOscillator(),g=ac.createGain();os.frequency.value=55;os.connect(g);g.connect(ac.destination);
+ g.gain.setValueAtTime(0,t+o);g.gain.linearRampToValueAtTime(.8,t+o+.03);g.gain.exponentialRampToValueAtTime(.001,t+o+.22);os.start(t+o);os.stop(t+o+.25);});}
+document.getElementById('go').onclick=()=>{const n=document.getElementById('nm').value.trim()||"You";
+ ac=new (window.AudioContext||window.webkitAudioContext)();ac.resume();
+ shapes=[heart(),galaxy(),rose(),text(n,[1,.8,.9]),text(SENDER,[1,.5,.7]),text("I love you",[1,.2,.4])];
+ document.getElementById('intro').remove();setShape(0);beat();setInterval(beat,900);
+ setInterval(()=>setShape((cur+1)%shapes.length),7000);};
+let drag=false,lx=0,ry=0,last=0;
+addEventListener('pointerdown',e=>{drag=true;lx=e.clientX;});
+addEventListener('pointerup',e=>{drag=false;const n=Date.now();if(n-last<300){setShape((cur+1)%shapes.length);}else scatter=1;last=n;});
+addEventListener('pointermove',e=>{if(drag){ry+=(e.clientX-lx)*.01;lx=e.clientX;}});
+(function loop(){requestAnimationFrame(loop);
+ if(target){const pulse=1+.04*Math.sin(Date.now()/150);
+  for(let i=0;i<N;i++){const t=target[i];
+   if(scatter>0){vel[i*3]+=(Math.random()-.5)*3;vel[i*3+1]+=(Math.random()-.5)*3;vel[i*3+2]+=(Math.random()-.5)*3;}
+   for(let k=0;k<3;k++){const j=i*3+k;vel[j]=vel[j]*.9+(t[k]*pulse-pos[j])*.012;pos[j]+=vel[j];col[j]+=(t[3+k]-col[j])*.05;}}
+  scatter=0;geo.attributes.position.needsUpdate=true;geo.attributes.color.needsUpdate=true;}
+ pts.rotation.y+=(ry-pts.rotation.y)*.1+.002;ry+=.002;ren.render(scene,cam);})();
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight);});
+</script></body></html> html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:Georgia,serif;color:#fff}
+#intro{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:5;background:#000}
+#intro input{background:none;border:0;border-bottom:1px solid #ff6b9d;color:#fff;font-size:28px;text-align:center;outline:none;width:70%}
+#intro button{background:#ff6b9d;border:0;color:#fff;padding:10px 26px;border-radius:20px;font-size:18px}
+#msg{position:fixed;bottom:8%;width:100%;text-align:center;font-size:22px;opacity:.85;pointer-events:none;z-index:3}
+</style></head><body>
+<div id="intro"><div>Type your name</div><input id="nm" maxlength="14" autofocus><button id="go">Enter</button></div>
+<div id="msg"></div>
+<script src="https://unpkg.com/three@0.128.0/build/three.min.js"></script>
+<script>
+const SENDER="Sanju";
+const N=9000;
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,1000);cam.position.z=60;
+const ren=new THREE.WebGLRenderer({antialias:true});ren.setSize(innerWidth,innerHeight);document.body.appendChild(ren.domElement);
+const pos=new Float32Array(N*3),col=new Float32Array(N*3),vel=new Float32Array(N*3);
+for(let i=0;i<N*3;i++){pos[i]=(Math.random()-.5)*160;}
+const geo=new THREE.BufferGeometry();
+geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+geo.setAttribute('color',new THREE.BufferAttribute(col,3));
+const pts=new THREE.Points(geo,new THREE.PointsMaterial({size:.7,vertexColors:true,transparent:true,opacity:.9,depthWrite:false,blending:THREE.AdditiveBlending}));
+scene.add(pts);
+function heart(){const a=[];for(let i=0;i<N;i++){const t=Math.random()*6.283,r=Math.pow(Math.random(),.3);
+ a.push([16*Math.pow(Math.sin(t),3)*r*1.4,(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))*r*1.4,(Math.random()-.5)*8*r,1,.2,.4]);}return a;}
+function galaxy(){const a=[];for(let i=0;i<N;i++){const arm=i%3,r=Math.pow(Math.random(),.6)*45,ang=r*.18+arm*2.094+(Math.random()-.5)*.5;
+ a.push([Math.cos(ang)*r,(Math.random()-.5)*3*(1-r/50),Math.sin(ang)*r,.5+r/90,.5,1-r/70]);}return a;}
+function rose(){const a=[];for(let i=0;i<N;i++){const u=Math.random()*6.283,v=Math.random();
+ if(i<N*.72){const k=5,r=(1+.25*Math.cos(k*u))*v*22,h=(1-v)*16+Math.sin(v*9+u)*1.5;
+  a.push([Math.cos(u+v*5)*r*.8,h-4,Math.sin(u+v*5)*r*.8,1,.1+.2*v,.25]);}
+ else{const y=-Math.random()*38-4;a.push([Math.sin(y*.1)*2,y,0,.2,.9,.3]);}}return a;}
+function text(s,c){const cv=document.createElement('canvas');cv.width=600;cv.height=200;const x=cv.getContext('2d');
+ x.fillStyle='#fff';x.font='bold 110px Georgia';x.textAlign='center';x.textBaseline='middle';x.fillText(s,300,100);
+ const d=x.getImageData(0,0,600,200).data,p=[];for(let i=0;i<d.length;i+=4)if(d[i]>128)p.push([((i/4)%600-300)/6,-(Math.floor(i/4/600)-100)/6]);
+ const a=[];for(let i=0;i<N;i++){const q=p[Math.floor(Math.random()*p.length)]||[0,0];a.push([q[0],q[1],(Math.random()-.5)*2,c[0],c[1],c[2]]);}return a;}
+let shapes=[],cur=0,target=null,scatter=0;
+function setShape(i){cur=i;target=shapes[i%shapes.length];
+ const m=["","everything in the universe...","...is made of stars","and a rose, just for you","","","I love you"];document.getElementById('msg').textContent=m[i]||"";}
+// heartbeat
+let ac;function beat(){if(!ac)return;const t=ac.currentTime;[0,.25].forEach(o=>{const os=ac.createOscillator(),g=ac.createGain();os.frequency.value=55;os.connect(g);g.connect(ac.destination);
+ g.gain.setValueAtTime(0,t+o);g.gain.linearRampToValueAtTime(.8,t+o+.03);g.gain.exponentialRampToValueAtTime(.001,t+o+.22);os.start(t+o);os.stop(t+o+.25);});}
+document.getElementById('go').onclick=()=>{const n=document.getElementById('nm').value.trim()||"You";
+ ac=new (window.AudioContext||window.webkitAudioContext)();ac.resume();
+ shapes=[heart(),galaxy(),rose(),text(n,[1,.8,.9]),text(SENDER,[1,.5,.7]),text("I love you",[1,.2,.4])];
+ document.getElementById('intro').remove();setShape(0);beat();setInterval(beat,900);
+ setInterval(()=>setShape((cur+1)%shapes.length),7000);};
+let drag=false,lx=0,ry=0,last=0;
+addEventListener('pointerdown',e=>{drag=true;lx=e.clientX;});
+addEventListener('pointerup',e=>{drag=false;const n=Date.now();if(n-last<300){setShape((cur+1)%shapes.length);}else scatter=1;last=n;});
+addEventListener('pointermove',e=>{if(drag){ry+=(e.clientX-lx)*.01;lx=e.clientX;}});
+(function loop(){requestAnimationFrame(loop);
+ if(target){const pulse=1+.04*Math.sin(Date.now()/150);
+  for(let i=0;i<N;i++){const t=target[i];
+   if(scatter>0){vel[i*3]+=(Math.random()-.5)*3;vel[i*3+1]+=(Math.random()-.5)*3;vel[i*3+2]+=(Math.random()-.5)*3;}
+   for(let k=0;k<3;k++){const j=i*3+k;vel[j]=vel[j]*.9+(t[k]*pulse-pos[j])*.012;pos[j]+=vel[j];col[j]+=(t[3+k]-col[j])*.05;}}
+  scatter=0;geo.attributes.position.needsUpdate=true;geo.attributes.color.needsUpdate=true;}
+ pts.rotation.y+=(ry-pts.rotation.y)*.1+.002;ry+=.002;ren.render(scene,cam);})();
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight);});
+</script></body></html>
